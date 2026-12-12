@@ -6,39 +6,54 @@
 <title>照片浮水印</title>
 <style>
 * { box-sizing: border-box; }
-:root { color-scheme: dark; font: 16px system-ui, "Microsoft JhengHei", sans-serif; color: #f0f2ef; background: #131615; }
+:root {
+  color-scheme: light;
+  font: 16px system-ui, "Microsoft JhengHei", sans-serif;
+  color: #202124;
+  background: #fff;
+  --muted: #5f6368;
+  --surface: #f5f7fa;
+  --border: #dfe3e8;
+  --control-border: #8a929e;
+  --accent: #0b57d0;
+  --accent-hover: #0847ad;
+}
 body { margin: 0; }
 main { max-width: 1250px; margin: auto; padding: clamp(20px, 4vw, 54px); }
 header { margin-bottom: 24px; }
 h1 { margin: 0 0 8px; font-size: clamp(30px, 5vw, 48px); letter-spacing: -.04em; }
 h2 { margin: 0 0 18px; font-size: 20px; }
-p { margin: 0; color: #b8c3bd; }
+p { margin: 0; color: var(--muted); }
 .workspace { display: grid; grid-template-columns: minmax(0, 1fr) 310px; gap: 18px; align-items: start; }
-.panel { background: #1d2320; border: 1px solid #38423c; border-radius: 18px; padding: 18px; min-width: 0; }
+.panel { background: #fff; border: 1px solid var(--border); border-radius: 18px; padding: 18px; min-width: 0; box-shadow: 0 2px 8px rgb(32 33 36 / 5%); }
 .toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
 button, select, textarea, input { font: inherit; }
-button { border: 1px solid #536159; background: #29332d; color: inherit; border-radius: 9px; padding: 9px 13px; cursor: pointer; }
-button:hover:enabled { background: #36463c; }
+button { border: 1px solid var(--border); background: #fff; color: var(--accent); border-radius: 9px; padding: 9px 13px; cursor: pointer; }
+button:hover:enabled { background: #edf4ff; }
 button:disabled { opacity: .45; cursor: default; }
-:focus-visible { outline: 2px solid #b2efcc; outline-offset: 3px; }
-#download { width: 100%; background: #b2efcc; color: #14231a; border-color: transparent; font-weight: 700; }
-#download:hover:enabled { background: #c6f7db; }
-#stage { display: grid; place-items: center; min-height: min(54vh, 530px); border: 1px dashed #536159; border-radius: 12px; background: #141916; overflow: hidden; }
-#stage.over { border-color: #b2efcc; background: #263b30; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+#download { width: 100%; }
+#download, #shareImage { background: var(--accent); color: #fff; border-color: transparent; font-weight: 700; }
+#download:hover:enabled, #shareImage:hover:enabled { background: var(--accent-hover); }
+#savePreview { margin-top: 18px; }
+#shareImage { margin-bottom: 12px; }
+#savePreview img { display: block; max-width: 100%; max-height: 70vh; margin: 12px auto 0; -webkit-touch-callout: default; }
+#stage { display: grid; place-items: center; min-height: min(54vh, 530px); border: 1px dashed var(--control-border); border-radius: 12px; background: var(--surface); overflow: hidden; }
+#stage.over { border-color: var(--accent); background: #edf4ff; }
 #empty { padding: 24px; text-align: center; }
-#empty small { display: block; margin-top: 8px; color: #b8c3bd; }
+#empty small { display: block; margin-top: 8px; color: var(--muted); }
 canvas { display: block; max-width: 100%; max-height: 70vh; width: auto; height: auto; touch-action: none; cursor: grab; }
 canvas[hidden] { display: none; }
 canvas:active { cursor: grabbing; }
 .field { display: grid; gap: 7px; margin-bottom: 15px; }
 .field-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-output, #details, #status { color: #b8c3bd; font-size: 14px; }
+output, #details, #status { color: var(--muted); font-size: 14px; }
 #status { margin-top: 12px; }
 #status:empty { display: none; }
-textarea, select { width: 100%; color: inherit; background: #151a17; border: 1px solid #536159; border-radius: 8px; padding: 8px; }
+textarea, select { width: 100%; color: inherit; background: #fff; border: 1px solid var(--control-border); border-radius: 8px; padding: 8px; }
 textarea { resize: vertical; }
-input[type="color"] { width: 56px; height: 34px; background: #151a17; border: 1px solid #536159; border-radius: 6px; cursor: pointer; }
-input[type="range"] { width: 100%; margin: 0; accent-color: #b2efcc; }
+input[type="color"] { width: 56px; height: 34px; background: #fff; border: 1px solid var(--control-border); border-radius: 6px; cursor: pointer; }
+input[type="range"] { width: 100%; margin: 0; accent-color: var(--accent); }
 .hint { font-size: 13px; margin: -5px 0 17px; }
 @media (max-width: 740px) {
   .workspace { grid-template-columns: minmax(0, 1fr); }
@@ -95,6 +110,11 @@ input[type="range"] { width: 100%; margin: 0; accent-color: #b2efcc; }
       <button type="button" id="download" disabled>下載 PNG</button>
     </section>
   </div>
+  <section class="panel" id="savePreview" aria-label="儲存 PNG" hidden>
+    <button type="button" id="shareImage" hidden>開啟系統分享</button>
+    <p id="saveHint" role="status"></p>
+    <img id="exportImage" alt="加上浮水印的 PNG">
+  </section>
 </main>
 <script>
 "use strict";
@@ -105,6 +125,11 @@ const ctx = canvas.getContext("2d");
 const stage = get("stage");
 const position = get("position");
 const download = get("download");
+const savePreview = get("savePreview");
+const exportImage = get("exportImage");
+const shareImage = get("shareImage");
+const saveHint = get("saveHint");
+const isLineBrowser = /\bLine\//i.test(navigator.userAgent);
 const status = get("status");
 const fileInput = get("file");
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
@@ -115,6 +140,9 @@ let frame;
 let layout;
 let drag;
 let customPosition = [0.5, 0.5];
+let shareData;
+
+if (isLineBrowser) download.textContent = "預覽並儲存 PNG";
 
 function draw() {
   frame = undefined;
@@ -165,6 +193,11 @@ function draw() {
 }
 
 function queueDraw() {
+  if (!savePreview.hidden) {
+    savePreview.hidden = true;
+    exportImage.removeAttribute("src");
+    shareData = undefined;
+  }
   if (frame === undefined) frame = requestAnimationFrame(draw);
 }
 
@@ -250,10 +283,58 @@ canvas.addEventListener("lostpointercapture", (event) => {
   if (drag?.id === event.pointerId) drag = undefined;
 });
 
+function prepareImageShare(imageUrl, name) {
+  if (!navigator.share || !navigator.canShare) return;
+
+  const binary = atob(imageUrl.slice(imageUrl.indexOf(",") + 1));
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index++) {
+    bytes[index] = binary.charCodeAt(index);
+  }
+  const data = { files: [new File([bytes], name, { type: "image/png" })] };
+  if (navigator.canShare(data)) return data;
+}
+
+shareImage.addEventListener("click", async () => {
+  const data = shareData;
+  if (!data) return;
+  try {
+    await navigator.share(data);
+  } catch (error) {
+    if (error.name !== "AbortError" && shareData === data) {
+      saveHint.textContent = "無法開啟系統分享。請長按圖片儲存，再從手機的檔案 App 開啟它。";
+    }
+  }
+});
+
 download.addEventListener("click", () => {
   if (frame !== undefined) cancelAnimationFrame(frame);
   draw();
   const name = fileName + "-浮水印.png";
+  if (isLineBrowser) {
+    try {
+      const imageUrl = canvas.toDataURL("image/png");
+      if (imageUrl === "data:,") throw new Error("Empty PNG");
+      exportImage.src = imageUrl;
+      shareData = undefined;
+      try {
+        shareData = prepareImageShare(imageUrl, name);
+      } catch {
+        // Some in-app browsers restrict sharing files.
+      }
+      shareImage.hidden = !shareData;
+      saveHint.textContent = shareData
+        ? "點「開啟系統分享」，如果選單有「儲存影像」或相簿選項，就選它。"
+        : "請長按圖片儲存。若圖片進了下載資料夾，請用手機的檔案 App 開啟它。";
+      savePreview.hidden = false;
+      status.textContent = "";
+      savePreview.scrollIntoView({ block: "start" });
+    } catch {
+      status.textContent = "無法匯出這張照片，請試試尺寸較小的圖片。";
+      status.scrollIntoView({ block: "nearest" });
+    }
+    return;
+  }
   const save = (blob) => {
     if (!blob) {
       status.textContent = "無法匯出這張照片，請試試尺寸較小的圖片。";
